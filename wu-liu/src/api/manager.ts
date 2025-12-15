@@ -7,6 +7,13 @@ export function login(username:string,password:string){
     })
 }
 
+export function register(username:string,password:string){
+    return instance.post("/register",{
+        username:username,
+        password:password,
+    })
+}
+
 // export function login(username: string, password: string) {
 //   return instance.post("/user/login", { username, password }); // 按后端登录参数调整
 // }

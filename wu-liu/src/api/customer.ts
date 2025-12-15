@@ -17,42 +17,26 @@ export interface Customer {
 }
 
 // 获取顾客列表的数据
-export function getCustomers(pageNum:number,pageSize:number,customerName="")
-{
+export function getCustomers(pageNum: number, pageSize: number, customerName = "") {
     return instance.get("/customer/list", {
         params: { pageNum, pageSize, customerName } // 参数通过params传递
     });
 }
 
 //删除顾客数据
-export function delCustomer(id:number|string)
-{
+export function delCustomer(id: number | string) {
     return instance.post(`/customer/delete?id=${id}`)
 }
 
 // 新增顾客数据
-export function addCustomer(
-  customerName: string,
-  contactPerson: string,
-  phone: string,
-  email: string,
-  address: string
-) {
-  return instance.post("/customer/add", {
-    customer: {
-    "id": "",
-    "customerName": "",
-    "contactPerson": "",
-    "phone": "",
-    "email": "",
-    "address": ""
-  }
-  });
+// 新增顾客数据
+export function addCustomer(data: Omit<Customer, 'id'>) {
+    return instance.post("/customer/add", data);
 }
 
 // 封装获取详情的api
 export function customerDetail(id: number | string) {
     return instance.get(`/customer/detail`, {
-        params: { id } 
+        params: { id }
     });
 }

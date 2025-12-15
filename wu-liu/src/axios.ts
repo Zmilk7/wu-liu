@@ -6,29 +6,28 @@ const router = useRouter()
 const cookies = useCookies(['locale'])
 
 const instance = axios.create({
-    baseURL: "/api",
-    timeout: 5000,
+  baseURL: "/api",
+  timeout: 5000,
 })
 export default instance;
 
 
 // 添加请求拦截器
-instance.interceptors.request.use(config=>{
-    // 在发送请求之前做些什么
-    // 往header头自动添加token
-    const token = cookies.get("admin-token")
-    if(token)
-    {
-        config.headers["token"] = token
-        config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  },error=>{
-    // 对请求错误做些什么
-    return Promise.reject(error);
-  });
+instance.interceptors.request.use(config => {
+  // 在发送请求之前做些什么
+  // 往header头自动添加token
+  const token = cookies.get("admin-token")
+  if (token) {
+    config.headers["token"] = token
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+}, error => {
+  // 对请求错误做些什么
+  return Promise.reject(error);
+});
 
-  // 响应拦截器：处理 Token 过期
+// 响应拦截器：处理 Token 过期
 instance.interceptors.response.use(
   (response) => response,
   (error) => {

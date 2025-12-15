@@ -1,52 +1,91 @@
 <template>
   <div class="login-container">
     <div class="login-box">
-      <h2 class="login-title">登录</h2>
+      <!-- 动态标题 -->
+      <h2 class="login-title">{{ isLogin ? '登录' : '注册' }}</h2>
       
-      <el-form 
-        ref="ruleFormRef" 
-        :model="ruleForm" 
-        :rules="rules"
-        class="login-form"
-        @submit.prevent="submitForm(ruleFormRef)"
-        @keyup.enter="submitForm(ruleFormRef)"
-      >
-        <el-form-item prop="name">
-          <el-input 
-            v-model="ruleForm.name" 
-            placeholder="用户名" 
-            :prefix-icon="User"
-            class="minimal-input"
-          />
-        </el-form-item>
-        
-        <el-form-item prop="password">
-          <el-input 
-            v-model="ruleForm.password" 
-            placeholder="密码" 
-            type="password" 
-            show-password 
-            :prefix-icon="Lock"
-            class="minimal-input"
-          />
-        </el-form-item>
+      <transition name="fade" mode="out-in">
+        <!-- 登录表单 -->
+        <el-form 
+          v-if="isLogin"
+          key="login"
+          ref="loginFormRef" 
+          :model="loginForm" 
+          :rules="loginRules"
+          class="login-form"
+          @submit.prevent="handleLogin(loginFormRef)"
+          @keyup.enter="handleLogin(loginFormRef)"
+        >
+          <el-form-item prop="name">
+            <el-input 
+              v-model="loginForm.name" 
+              placeholder="用户名" 
+              :prefix-icon="User"
+              class="minimal-input"
+            />
+          </el-form-item>
+          
+          <el-form-item prop="password">
+            <el-input 
+              v-model="loginForm.password" 
+              placeholder="密码" 
+              type="password" 
+              show-password 
+              :prefix-icon="Lock"
+              class="minimal-input"
+            />
+          </el-form-item>
 
-        <div class="form-options">
-          <el-checkbox v-model="ruleForm.remember" label="记住密码" size="large" />
-          <el-link :underline="false" class="forgot-link">忘记密码?</el-link>
-        </div>
+          <div class="form-options">
+            <el-checkbox v-model="loginForm.remember" label="记住密码" size="large" />
+            <el-link :underline="false" class="forgot-link">忘记密码?</el-link>
+          </div>
 
-        <el-form-item>
-          <el-button type="primary" class="submit-btn" :loading="loading" @click="submitForm(ruleFormRef)">
-            登 录
-          </el-button>
-        </el-form-item>
+          <el-form-item>
+            <el-button type="primary" class="submit-btn" :loading="loading" @click="handleLogin(loginFormRef)">
+              登 录
+            </el-button>
+          </el-form-item>
 
-        <div class="form-footer">
-          <span>没有账号?</span>
-          <el-link type="primary" :underline="false" style="margin-left: 5px;">立即注册</el-link>
-        </div>
-      </el-form>
+          <div class="form-footer">
+            <span>没有账号?</span>
+            <el-link type="primary" :underline="false" style="margin-left: 5px; margin-bottom: 4px;" @click="toggleForm">立即注册</el-link>
+          </div>
+        </el-form>
+
+        <!-- 注册表单 -->
+        <el-form 
+          v-else
+          key="register"
+          ref="registerFormRef" 
+          :model="registerForm" 
+          :rules="registerRules"
+          class="login-form"
+          @submit.prevent="handleRegister(registerFormRef)"
+          @keyup.enter="handleRegister(registerFormRef)"
+        >
+          <el-form-item prop="name">
+            <el-input v-model="registerForm.name" placeholder="设置用户名" :prefix-icon="User" />
+          </el-form-item>
+          <el-form-item prop="password">
+            <el-input v-model="registerForm.password" placeholder="设置密码" type="password" show-password :prefix-icon="Lock" />
+          </el-form-item>
+          <el-form-item prop="confirmPassword">
+            <el-input v-model="registerForm.confirmPassword" placeholder="确认密码" type="password" show-password :prefix-icon="Lock" />
+          </el-form-item>
+
+          <el-form-item>
+            <el-button type="primary" class="submit-btn" :loading="loading" @click="handleRegister(registerFormRef)">
+              注 册
+            </el-button>
+          </el-form-item>
+
+          <div class="form-footer">
+            <span>已有账号?</span>
+            <el-link type="primary" :underline="false" style="margin-left: 5px; margin-bottom: 4px;" @click="toggleForm">返回登录</el-link>
+          </div>
+        </el-form>
+      </transition>
     </div>
   </div>
 </template>
@@ -54,50 +93,93 @@
 <script lang="ts" setup>
 import { reactive, ref, watch } from 'vue'
 import { User, Lock } from '@element-plus/icons-vue'
-import { login } from '../api/manager'
+import { login, register } from '../api/manager' // 假设 register 函数在 manager API 中
 import { ElMessage } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import { useRouter } from 'vue-router'
 import { useCookies } from '@vueuse/integrations/useCookies'
 
-interface RuleForm {
+// --- 状态 ---
+const isLogin = ref(true)
+const loading = ref(false)
+const router = useRouter()
+const cookies = useCookies(['locale', 'admin-token']);
+
+// --- 表单引用 ---
+const loginFormRef = ref<FormInstance>()
+const registerFormRef = ref<FormInstance>()
+
+// --- 登录表单 ---
+interface LoginForm {
   name: string
   password: string
   remember: boolean
 }
-
-const router = useRouter()
-const loading = ref(false) // 绑定到了按钮上
-const ruleFormRef = ref<FormInstance>()
-const cookies = useCookies(['locale', 'admin-token']);
-
-const ruleForm = reactive<RuleForm>({
+const loginForm = reactive<LoginForm>({
   name: localStorage.getItem('rememberedName') || '',
   password: localStorage.getItem('rememberedPassword') || '',
   remember: !!localStorage.getItem('rememberedName')
 })
-
-const rules = reactive<FormRules<RuleForm>>({
-  name: [
-    { required: true, message: '请输入用户名', trigger: 'blur' },
-  ],
-  password: [
-    { required: true, message: '请输入密码', trigger: 'blur' },
-  ],
+const loginRules = reactive<FormRules<LoginForm>>({
+  name: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
+  password: [{ required: true, message: '请输入密码', trigger: 'blur' }],
 })
 
-const submitForm = async (formEl: FormInstance | undefined) => {
+// --- 注册表单 ---
+const registerForm = reactive({
+  name: '',
+  password: '',
+  confirmPassword: ''
+})
+const validatePass = (rule: any, value: any, callback: any) => {
+  if (value === '') {
+    callback(new Error('请输入密码'))
+  } else {
+    if (registerForm.confirmPassword !== '') {
+      if (!registerFormRef.value) return
+      registerFormRef.value.validateField('confirmPassword')
+    }
+    callback()
+  }
+}
+const validatePass2 = (rule: any, value: any, callback: any) => {
+  if (value === '') {
+    callback(new Error('请再次输入密码'))
+  } else if (value !== registerForm.password) {
+    callback(new Error("两次输入的密码不一致!"))
+  } else {
+    callback()
+  }
+}
+const registerRules = reactive<FormRules<typeof registerForm>>({
+  name: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
+  password: [{ validator: validatePass, trigger: 'blur' }],
+  confirmPassword: [{ validator: validatePass2, trigger: 'blur' }],
+})
+
+// --- 方法 ---
+const toggleForm = () => {
+  isLogin.value = !isLogin.value;
+}
+
+const handleLogin = async (formEl: FormInstance | undefined) => {
   if (!formEl) return;
   try {
     await formEl.validate();
-    loading.value = true; // 开启加载状态
-    const { data } = await login(ruleForm.name, ruleForm.password);
+    loading.value = true;
+    const { data } = await login(loginForm.name, loginForm.password);
 
     if (data.code === 0) {
-      cookies.set('admin-token', data.data, {
-        path: '/',
-        secure: false,
-      });
+      // 登录成功后处理“记住密码”
+      if (loginForm.remember) {
+        localStorage.setItem('rememberedName', loginForm.name)
+        localStorage.setItem('rememberedPassword', loginForm.password)
+      } else {
+        localStorage.removeItem('rememberedName')
+        localStorage.removeItem('rememberedPassword')
+      }
+
+      cookies.set('admin-token', data.data, { path: '/', secure: false });
       ElMessage.success('登录成功');
       router.push('/main/customer');
     } else {
@@ -105,21 +187,32 @@ const submitForm = async (formEl: FormInstance | undefined) => {
     }
   } catch (error) {
     ElMessage.error('请求失败，请重试');
-    console.error('登录异常:', error);
   } finally {
-    loading.value = false; // 关闭加载状态
+    loading.value = false;
   }
 };
 
-watch(() => ruleForm.remember, (val) => {
-  if (val) {
-    localStorage.setItem('rememberedName', ruleForm.name)
-    localStorage.setItem('rememberedPassword', ruleForm.password)
-  } else {
-    localStorage.removeItem('rememberedName')
-    localStorage.removeItem('rememberedPassword')
+const handleRegister = async (formEl: FormInstance | undefined) => {
+  if (!formEl) return;
+  try {
+    await formEl.validate();
+    loading.value = true;
+    const { data } = await register(registerForm.name, registerForm.password); // 调用注册接口
+
+    if (data.code === 0) {
+      ElMessage.success('注册成功！已自动为您登录。');
+      // 注册成功后可以仿照登录逻辑，或直接提示用户去登录
+      cookies.set('admin-token', data.data, { path: '/', secure: false });
+      router.push('/main/customer');
+    } else {
+      ElMessage.error(data.msg || '注册失败，请重试');
+    }
+  } catch (error) {
+    ElMessage.error('请求失败，请重试');
+  } finally {
+    loading.value = false;
   }
-})
+}
 </script>
 
 <style scoped>
@@ -136,7 +229,6 @@ watch(() => ruleForm.remember, (val) => {
   display: flex;
   justify-content: center;
   align-items: center;
-  /* 极简风格通常使用纯白或极淡的灰 */
   background-color: #f5f7fa; 
 }
 
@@ -147,10 +239,10 @@ watch(() => ruleForm.remember, (val) => {
   padding: 40px;
   background-color: #ffffff;
   border-radius: 12px;
-  /* 非常淡雅的阴影，营造悬浮感但不厚重 */
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
   display: flex;
   flex-direction: column;
+  overflow: hidden; /* 防止内容溢出 */
 }
 
 /* 标题 */
@@ -168,18 +260,17 @@ watch(() => ruleForm.remember, (val) => {
   margin-bottom: 24px;
 }
 
-/* 输入框微调：更现代的高度 */
+/* 输入框微调 */
 :deep(.el-input__wrapper) {
   padding: 8px 15px;
-  box-shadow: 0 0 0 1px #dcdfe6 inset; /* 默认边框 */
+  box-shadow: 0 0 0 1px #dcdfe6 inset;
   background-color: #fff;
 }
-
 :deep(.el-input__wrapper.is-focus) {
-  box-shadow: 0 0 0 1px #333 inset !important; /* 聚焦时变黑，极简风 */
+  box-shadow: 0 0 0 1px #333 inset !important;
 }
 
-/* 辅助选项行：记住密码与忘记密码 */
+/* 辅助选项行 */
 .form-options {
   display: flex;
   justify-content: space-between;
@@ -187,32 +278,28 @@ watch(() => ruleForm.remember, (val) => {
   margin-bottom: 24px;
   font-size: 14px;
 }
-
 .forgot-link {
   font-size: 13px;
   color: #666;
 }
-
 .forgot-link:hover {
   color: #333;
 }
 
-/* 按钮：全宽、黑色或深灰，极简有力 */
+/* 按钮 */
 .submit-btn {
   width: 100%;
   height: 44px;
   font-size: 16px;
   letter-spacing: 2px;
   border-radius: 6px;
-  background-color: #2c3e50; /* 深色背景 */
+  background-color: #2c3e50;
   border: none;
   font-weight: 400;
 }
-
 .submit-btn:hover {
   background-color: #1a252f;
 }
-
 .submit-btn:active {
   background-color: #000;
 }
@@ -223,5 +310,16 @@ watch(() => ruleForm.remember, (val) => {
   margin-top: 10px;
   font-size: 14px;
   color: #909399;
+}
+
+/* 过渡动画 */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
 }
 </style>
