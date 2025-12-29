@@ -34,16 +34,11 @@
             text-color="#606266"
             active-text-color="#2c3e50"
           >
-            <!-- 注意：使用 :router="true" 后，el-menu-item 的 index 即为路由路径 -->
-             <!-- 这里的handleselect其实可以用menu自带的router模式替代，不过保留原逻辑也可以 -->
-             <!-- 为了更现代的写法，我将使用 menu 的 router 属性，并移除 handleselect 中手动的 router.push，
-                  或者保持原样。原样是 @select="handleselect"，为了稳妥我还是保持原逻辑，但样式要变 -->
 
             <el-menu-item 
               v-for="(item, index) in menus" 
               :index="item.path" 
               :key="index"
-              @click="handleselect(item.path)"
             >
               <el-icon class="menu-icon"><component :is="item.icon" /></el-icon>
               <span class="menu-text">{{ item.name }}</span>
@@ -70,7 +65,7 @@ import { reactive } from 'vue';
 import { useRouter } from 'vue-router';
 import {
     User, Handbag, ShoppingBag,
-    Postcard, Tickets, ArrowDown
+    Postcard, Tickets, ArrowDown, PieChart
 } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus';
 
@@ -83,6 +78,7 @@ const menus = reactive([
     { id: 3, name: '商品列表', icon: Handbag, path: '/main/goods' },
     { id: 4, name: '订单管理', icon: Tickets, path: '/main/orders' },
     { id: 5, name: '车辆管理', icon: Postcard, path: '/main/vehicle' },
+    { id: 6, name: '数据分析', icon: PieChart, path: '/main/analysis' },
 ])
 
 const handleselect = (path: string) => {
@@ -95,7 +91,7 @@ const handleCommand = (command: string | number | object) => {
         case "logout":
             ElMessage.success('已退出登录');
             // 这里应该添加清除token的逻辑，例如 cookies.remove('admin-token')
-            router.replace('/login');
+            router.replace('/');
             break;
         case "change":
             ElMessage.info('修改密码功能开发中');

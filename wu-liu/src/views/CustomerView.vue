@@ -3,7 +3,7 @@
         <div class="header-section">
             <h1 class="page-title">顾客列表</h1>
             <div class="action-bar">
-                <el-button type="primary" :icon="Plus" @click="dialogVisible = true">新增客户</el-button>
+                <el-button type="primary" :icon="Plus" @click="openAddDialog">新增客户</el-button>
                 <div class="search-box">
                     <el-input 
                         v-model="queryParams.customerName" 
@@ -24,7 +24,7 @@
         <!-- 新增客户对话框 -->
         <el-dialog
             v-model="dialogVisible"
-            title="新增客户"
+            :title="isEdit ? '编辑客户' : '新增客户'"
             width="500px"
             center
             destroy-on-close
@@ -56,7 +56,7 @@
             <template #footer>
                 <div class="dialog-footer">
                     <el-button @click="dialogVisible = false">取消</el-button>
-                    <el-button type="primary" @click="submitForm(ruleFormRef)" :loading="submitting">确定新增</el-button>
+                    <el-button type="primary" @click="submitForm(ruleFormRef)" :loading="submitting">{{ isEdit ? '确定修改' : '确定新增' }}</el-button>
                 </div>
             </template>
         </el-dialog>
@@ -126,7 +126,7 @@
 
 <script lang="ts" setup>
 import { onMounted, reactive,ref,watch } from 'vue';
-import { getCustomers, delCustomer, customerDetail, addCustomer } from '../api/customer';
+import { getCustomers, delCustomer, customerDetail, addCustomer, updateCustomer } from '../api/customer';
 import type { Customer } from '../api/customer';
 import type { ComponentSize, FormInstance, FormRules } from 'element-plus'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -138,13 +138,28 @@ const router = useRouter()
 const dialogVisible = ref(false)
 const detailVisible = ref(false);
 const submitting = ref(false); // 提交状态 loading
+const isEdit = ref(false); // 是否编辑状态
+const editId = ref<number | string>(''); // 编辑时的id
 const currentPage = ref(1);
 const pageSize = ref(10);
 const queryParams = reactive({
-    customerName: "", 
-    pageNum: currentPage.value, 
-    pageSize: pageSize.value, 
+        customerName: "", 
+        pageNum: currentPage.value, 
+        pageSize: pageSize.value, 
 });
+
+// 新增客户时重置编辑状态
+const openAddDialog = () => {
+    isEdit.value = false;
+    editId.value = '';
+    dialogVisible.value = true;
+    if (ruleFormRef.value) ruleFormRef.value.resetFields();
+    ruleForm.customerName = '';
+    ruleForm.contactPerson = '';
+    ruleForm.phone = '';
+    ruleForm.email = '';
+    ruleForm.address = '';
+};
 
 const tableData = ref<Customer[]>([])
 const loading = ref(false); 
@@ -162,8 +177,16 @@ const handleCurrentChange = (val: number) => {
 };
 
 const handleEdit = (row: Customer) => {
-    console.log('编辑', row);
-    // TODO: 实现编辑逻辑
+    isEdit.value = true;
+    editId.value = row.id;
+    dialogVisible.value = true;
+    // 填充表单
+    if (ruleFormRef.value) ruleFormRef.value.resetFields();
+    ruleForm.customerName = row.customerName;
+    ruleForm.contactPerson = row.contactPerson;
+    ruleForm.phone = row.phone;
+    ruleForm.email = row.email;
+    ruleForm.address = row.address;
 };
 
 const open = (row: Customer) => {
@@ -268,41 +291,46 @@ const rules = reactive<FormRules<RuleForm>>({
 })
 
 const submitForm = async (formEl: FormInstance | undefined) => {
-  if (!formEl) return
-  try {
-    await formEl.validate()
-    submitting.value = true;
-    
-    // 构造请求参数
-    const customerParams = {
-      customerName: ruleForm.customerName,
-      contactPerson: ruleForm.contactPerson,
-      phone: ruleForm.phone,
-      email: ruleForm.email,
-      address: ruleForm.address,
-    };
-    
-    const { data } = await addCustomer(customerParams);
-
-    if (data.code === 0) {
-      ElMessage.success('添加成功');
-      dialogVisible.value = false;
-      // 重置表单
-      formEl.resetFields();
-      getInfo(); // 刷新列表
-    } else {
-      ElMessage.error(data.msg || '添加失败');
+    if (!formEl) return
+    try {
+        await formEl.validate()
+        submitting.value = true;
+        // 构造请求参数
+        const customerParams = {
+            customerName: ruleForm.customerName,
+            contactPerson: ruleForm.contactPerson,
+            phone: ruleForm.phone,
+            email: ruleForm.email,
+            address: ruleForm.address,
+        };
+        let response;
+        if (isEdit.value) {
+            response = await updateCustomer({ ...customerParams, id: editId.value });
+        } else {
+            response = await addCustomer(customerParams);
+        }
+        const { data } = response;
+        if (data.code === 0) {
+            ElMessage.success(isEdit.value ? '修改成功' : '添加成功');
+            dialogVisible.value = false;
+            // 重置表单
+            formEl.resetFields();
+            getInfo(); // 刷新列表
+        } else {
+            ElMessage.error(data.msg || (isEdit.value ? '修改失败' : '添加失败'));
+        }
+    } catch (error) {
+        if (error instanceof Error && error.message.includes('Validation failed')) {
+             // 验证失败，无需提示，UI已有红字
+        } else {
+            console.error(isEdit.value ? '修改异常:' : '添加异常:', error);
+            ElMessage.error('请求失败，请稍后重试');
+        }
+    } finally {
+            submitting.value = false;
+            isEdit.value = false;
+            editId.value = '';
     }
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('Validation failed')) {
-       // 验证失败，无需提示，UI已有红字
-    } else {
-      console.error('添加异常:', error);
-      ElMessage.error('请求失败，请稍后重试');
-    }
-  } finally {
-      submitting.value = false;
-  }
 };
 
 const currentCustomer = ref<Customer>({

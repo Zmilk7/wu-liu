@@ -26,12 +26,13 @@
             style="width: 100%" 
             v-loading="loading" 
             border
+            stripe
         >
-            <el-table-column prop="vehicleNumber" label="车牌号码" width="150" />
-            <el-table-column prop="driverName" label="司机名称" width="150" />
-            <el-table-column prop="driverPhone" label="司机电话" width="150" />
-            <el-table-column prop="capacity" label="载重能力(吨)" width="120" />
-            <el-table-column prop="status" label="状态" width="120">
+            <el-table-column prop="vehicleNumber" label="车牌号码" min-width="150" />
+            <el-table-column prop="driverName" label="司机名称" min-width="150" />
+            <el-table-column prop="driverPhone" label="司机电话" min-width="150" />
+            <el-table-column prop="capacity" label="载重能力(吨)" min-width="120" />
+            <el-table-column prop="status" label="状态" min-width="120">
                 <template #default="scope">
                     <el-tag :type="getStatusType(scope.row.status)">{{ getStatusText(scope.row.status) }}</el-tag>
                 </template>
@@ -39,6 +40,7 @@
             <el-table-column fixed="right" label="操作" width="180" align="center">
                 <template #default="scope">
                     <el-button link type="primary" size="small" @click="handleEdit(scope.row)">编辑</el-button>
+                    <el-button link type="primary" size="small" @click="handleView(scope.row)">查看</el-button>
                     <el-button link type="danger" size="small" @click="handleDelete(scope.row)">删除</el-button>
                 </template>
             </el-table-column>
@@ -102,16 +104,40 @@
                 </div>
             </template>
         </el-dialog>
+
+        <!-- 详情对话框 -->
+        <el-dialog
+            v-model="detailVisible"
+            title="车辆详情"
+            width="500px"
+            center
+            class="custom-dialog"
+        >
+             <div class="detail-content">
+                <el-descriptions :column="1" border>
+                    <el-descriptions-item label="车牌号码">{{ currentVehicle.vehicleNumber }}</el-descriptions-item>
+                    <el-descriptions-item label="司机名称">{{ currentVehicle.driverName }}</el-descriptions-item>
+                    <el-descriptions-item label="司机电话">{{ currentVehicle.driverPhone }}</el-descriptions-item>
+                    <el-descriptions-item label="载重(吨)">{{ currentVehicle.capacity }}</el-descriptions-item>
+                    <el-descriptions-item label="状态">{{ getStatusText(currentVehicle.status) }}</el-descriptions-item>
+                </el-descriptions>
+            </div>
+             <template #footer>
+                <div class="dialog-footer">
+                    <el-button @click="detailVisible = false">关闭</el-button>
+                </div>
+            </template>
+        </el-dialog>
     </div>
 </template>
 
 <script lang="ts" setup>
 import { onMounted, reactive, ref } from 'vue';
-import { getVehicle, addVehicle, updateVehicle, delVehicle } from '@/api/vehicle';
+import { getVehicle, getVehicleDetail, addVehicle, updateVehicle, delVehicle } from '@/api/vehicle';
 import type { Vehicle } from '@/api/vehicle';
 import { Search, Plus } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import type { FormInstance, FormRules } from 'element-plus';
+import type { ElButton, FormInstance, FormRules } from 'element-plus';
 
 const tableData = ref<Vehicle[]>([]);
 const loading = ref(false); 
@@ -124,6 +150,7 @@ const dialogVisible = ref(false);
 const submitting = ref(false);
 const isEdit = ref(false);
 const editId = ref("");
+const detailVisible = ref(false);
 
 interface RuleForm {
     vehicleNumber: string;
@@ -236,6 +263,31 @@ const submitForm = async (formEl: FormInstance | undefined) => {
          }
     } finally {
         submitting.value = false;
+    }
+}
+
+// 详情
+const currentVehicle = ref<Vehicle>({
+    id: '',
+    vehicleNumber: '',
+    driverName: '',
+    driverPhone: '',
+    capacity: 0,
+    status: '',
+});
+
+const handleView = async (row: Vehicle) => {
+    try {
+        const { data } = await getVehicleDetail(row.id);
+        if (data.code === 0) {
+            currentVehicle.value = data.data;
+            detailVisible.value = true;
+        } else {
+             ElMessage.error('获取详情失败');
+        }
+    } catch (e) {
+        console.error(e);
+        ElMessage.error('请求详情失败');
     }
 }
 

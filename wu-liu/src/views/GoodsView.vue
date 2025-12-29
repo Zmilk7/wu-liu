@@ -26,16 +26,18 @@
             style="width: 100%" 
             v-loading="loading" 
             border
+            stripe
         >
             <el-table-column prop="productCode" label="商品编码" width="150" />
             <el-table-column prop="productName" label="商品名称" min-width="150" />
-            <el-table-column prop="typeId" label="所属分类ID" width="120" />
+            <el-table-column prop="typeId" label="所属分类ID" min-width="120" />
             <el-table-column prop="price" label="单价" width="120" />
             <el-table-column prop="unit" label="单位" width="100" />
             <el-table-column prop="description" label="描述" min-width="200" show-overflow-tooltip />
             <el-table-column fixed="right" label="操作" width="180" align="center">
                 <template #default="scope">
                     <el-button link type="primary" size="small" @click="handleEdit(scope.row)">编辑</el-button>
+                    <el-button link type="primary" size="small" @click="handleView(scope.row)">查看</el-button>
                     <el-button link type="danger" size="small" @click="handleDelete(scope.row)">删除</el-button>
                 </template>
             </el-table-column>
@@ -97,16 +99,43 @@
                 </div>
             </template>
         </el-dialog>
+
+        <!-- View Dialog -->
+        <el-dialog
+            v-model="viewVisible"
+            title="商品详情"
+            width="500px"
+            center
+            destroy-on-close
+            class="custom-dialog"
+        >
+            <div class="detail-content">
+                <el-descriptions :column="1" border>
+                    <el-descriptions-item label="商品编码">{{ currentGoods.productCode }}</el-descriptions-item>
+                    <el-descriptions-item label="商品名称">{{ currentGoods.productName }}</el-descriptions-item>
+                    <el-descriptions-item label="分类ID">{{ currentGoods.typeId }}</el-descriptions-item>
+                    <el-descriptions-item label="单价">{{ currentGoods.price }}</el-descriptions-item>
+                    <el-descriptions-item label="单位">{{ currentGoods.unit }}</el-descriptions-item>
+                    <el-descriptions-item label="描述">{{ currentGoods.description }}</el-descriptions-item>
+                </el-descriptions>
+            </div>
+             <template #footer>
+                <div class="dialog-footer">
+                    <el-button @click="viewVisible = false">关闭</el-button>
+                </div>
+            </template>
+        </el-dialog>
+
     </div>
 </template>
 
 <script lang="ts" setup>
 import { onMounted, reactive, ref } from 'vue';
-import { getGoods, addGoods, updateGoods, delGoods } from '@/api/goods';
+import { getGoods, getGoodsDetail, addGoods, updateGoods, delGoods } from '@/api/goods';
 import type { Goods } from '@/api/goods';
 import { Search, Plus } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import type { FormInstance, FormRules } from 'element-plus';
+import type { ElButton, FormInstance, FormRules } from 'element-plus';
 
 const tableData = ref<Goods[]>([]);
 const loading = ref(false); 
@@ -119,6 +148,7 @@ const dialogVisible = ref(false);
 const submitting = ref(false);
 const isEdit = ref(false);
 const editId = ref("");
+const viewVisible = ref(false);
 
 interface RuleForm {
     productCode: string;
@@ -244,6 +274,32 @@ const submitForm = async (formEl: FormInstance | undefined) => {
          }
     } finally {
         submitting.value = false;
+    }
+}
+
+// 详情
+const currentGoods = ref<Goods>({
+    id: '',
+    productCode: '',
+    productName: '',
+    typeId: '',
+    price: 0,
+    unit: '',
+    description: '',
+});
+
+const handleView = async (row: Goods) => {
+    try {
+        const { data } = await getGoodsDetail(row.id);
+        if (data.code === 0) {
+            currentGoods.value = data.data;
+            viewVisible.value = true;
+        } else {
+             ElMessage.error('获取详情失败');
+        }
+    } catch (e) {
+        console.error(e);
+        ElMessage.error('请求详情失败');
     }
 }
 

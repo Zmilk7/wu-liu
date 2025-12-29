@@ -1,13 +1,13 @@
 <template>
     <div class="orders-container">
         <div class="header-section">
-            <h1 class="page-title">运输订单管理</h1>
+            <h1 class="page-title">销售订单管理</h1>
             <div class="action-bar">
-                <el-button type="primary" :icon="Plus" @click="openAddDialog">新增运单</el-button>
+                <el-button type="primary" :icon="Plus" @click="openAddDialog">新增订单</el-button>
                 <div class="search-box">
                     <el-input 
                         v-model="searchName" 
-                        placeholder="搜索运单编号..." 
+                        placeholder="搜索订单编号..." 
                         @keyup.enter="handleSearch"
                         :prefix-icon="Search" 
                         clearable
@@ -26,16 +26,19 @@
             style="width: 100%" 
             v-loading="loading" 
             border
+            stripe
         >
-            <el-table-column prop="transprotCode" label="运单编号" width="150" />
-            <el-table-column prop="vehicleId" label="车辆ID" width="150" />
-            <el-table-column prop="orderId" label="销售订单ID" width="150" />
-            <el-table-column prop="customerId" label="客户ID" width="150" />
-            <el-table-column prop="transportDate" label="运输日期" width="180" />
-            <el-table-column prop="destination" label="目的地" min-width="200" show-overflow-tooltip />
+            <el-table-column prop="orderCode" label="订单编号" width="180" />
+            <el-table-column prop="customerName" label="客户名称" width="180" />
+            <el-table-column prop="phone" label="联系电话" width="150" />
+            <el-table-column prop="address" label="地址" min-width="200" />
+            <el-table-column prop="orderDate" label="订单日期" width="180" />
+            <el-table-column prop="totalAmount" label="总金额" width="120" />
+            <el-table-column prop="status" label="状态" width="100" />
             <el-table-column fixed="right" label="操作" width="180" align="center">
                 <template #default="scope">
                     <el-button link type="primary" size="small" @click="handleEdit(scope.row)">编辑</el-button>
+                    <el-button link type="primary" size="small" @click="handleView(scope.row)">查看</el-button>
                     <el-button link type="danger" size="small" @click="handleDelete(scope.row)">删除</el-button>
                 </template>
             </el-table-column>
@@ -56,7 +59,7 @@
         <!-- Add/Edit Dialog -->
         <el-dialog
             v-model="dialogVisible"
-            :title="isEdit ? '修改运单' : '新增运单'"
+            :title="isEdit ? '修改订单' : '新增订单'"
             width="500px"
             center
             destroy-on-close
@@ -69,29 +72,26 @@
                 label-width="100px"
                 class="dialog-form"
             >
-                <el-form-item label="运单编号" prop="transprotCode">
-                    <el-input v-model="ruleForm.transprotCode" placeholder="请输入运单编号" />
-                </el-form-item>
-                <el-form-item label="车辆ID" prop="vehicleId">
-                    <el-input v-model="ruleForm.vehicleId" placeholder="请输入车辆ID" />
-                </el-form-item>
-                <el-form-item label="销售订单ID" prop="orderId">
-                    <el-input v-model="ruleForm.orderId" placeholder="请输入销售订单ID" />
+                <el-form-item label="订单编号" prop="orderCode">
+                    <el-input v-model="ruleForm.orderCode" placeholder="请输入订单编号" />
                 </el-form-item>
                 <el-form-item label="客户ID" prop="customerId">
                     <el-input v-model="ruleForm.customerId" placeholder="请输入客户ID" />
                 </el-form-item>
-                <el-form-item label="运输日期" prop="transportDate">
-                     <el-date-picker
-                        v-model="ruleForm.transportDate"
-                        type="datetime"
-                        placeholder="选择日期时间"
-                        value-format="YYYY-MM-DD HH:mm:ss"
-                        style="width: 100%"
-                    />
+                <el-form-item label="联系电话" prop="phone">
+                    <el-input v-model="ruleForm.phone" placeholder="请输入联系电话" />
                 </el-form-item>
-                <el-form-item label="目的地" prop="destination">
-                    <el-input v-model="ruleForm.destination" placeholder="请输入目的地" />
+                <el-form-item label="地址" prop="address">
+                    <el-input v-model="ruleForm.address" placeholder="请输入地址" />
+                </el-form-item>
+                <el-form-item label="订单日期" prop="orderDate">
+                    <el-input v-model="ruleForm.orderDate" type="datetime-local" placeholder="请选择订单日期" />
+                </el-form-item>
+                <el-form-item label="总金额" prop="totalAmount">
+                    <el-input-number v-model="ruleForm.totalAmount" :precision="2" :step="0.1" :min="0" style="width: 100%" />
+                </el-form-item>
+                <el-form-item label="状态" prop="status">
+                    <el-input v-model="ruleForm.status" placeholder="请输入状态" />
                 </el-form-item>
             </el-form>
              <template #footer>
@@ -103,18 +103,47 @@
                 </div>
             </template>
         </el-dialog>
+
+        <!-- View Dialog -->
+        <el-dialog
+            v-model="viewVisible"
+            title="订单详情"
+            width="500px"
+            center
+            destroy-on-close
+            class="custom-dialog"
+        >
+            <div class="detail-content">
+                <el-descriptions :column="1" border>
+                    <el-descriptions-item label="订单编号">{{ currentOrder.orderCode }}</el-descriptions-item>
+                    <el-descriptions-item label="客户名称">{{ currentOrder.customerName }}</el-descriptions-item>
+                    <el-descriptions-item label="客户ID">{{ currentOrder.customerId }}</el-descriptions-item>
+                    <el-descriptions-item label="联系电话">{{ currentOrder.phone }}</el-descriptions-item>
+                    <el-descriptions-item label="地址">{{ currentOrder.address }}</el-descriptions-item>
+                    <el-descriptions-item label="订单日期">{{ currentOrder.orderDate }}</el-descriptions-item>
+                    <el-descriptions-item label="总金额">{{ currentOrder.totalAmount }}</el-descriptions-item>
+                    <el-descriptions-item label="状态">{{ currentOrder.status }}</el-descriptions-item>
+                </el-descriptions>
+            </div>
+             <template #footer>
+                <div class="dialog-footer">
+                    <el-button @click="viewVisible = false">关闭</el-button>
+                </div>
+            </template>
+        </el-dialog>
+
     </div>
 </template>
 
 <script lang="ts" setup>
 import { onMounted, reactive, ref } from 'vue';
-import { getTransportList, addTransport, updateTransport, delTransport } from '@/api/transport';
-import type { TransportOrder } from '@/api/transport';
+import { getOrderList, getOrderDetail, addOrder, updateOrder, delOrder } from '@/api/orders';
+import type { Order } from '@/api/orders';
 import { Search, Plus } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import type { FormInstance, FormRules } from 'element-plus';
 
-const tableData = ref<TransportOrder[]>([]);
+const tableData = ref<Order[]>([]);
 const loading = ref(false); 
 const currentPage = ref(1);
 const pageSize = ref(10);
@@ -124,48 +153,57 @@ const searchName = ref("");
 const dialogVisible = ref(false);
 const submitting = ref(false);
 const isEdit = ref(false);
-const editId = ref("");
+const editId = ref<string | number>("");
+const viewVisible = ref(false);
 
 interface RuleForm {
-    transprotCode: string; // Follow the API typo/field name
-    vehicleId: string;
-    orderId: string;
+    orderCode: string;
     customerId: string;
-    transportDate: string;
-    destination: string;
+    phone: string;
+    address: string;
+    orderDate: string;
+    totalAmount: number;
+    status: string;
 }
 
 const ruleFormRef = ref<FormInstance>();
 const ruleForm = reactive<RuleForm>({
-    transprotCode: '',
-    vehicleId: '',
-    orderId: '',
+    orderCode: '',
     customerId: '',
-    transportDate: '',
-    destination: ''
+    phone: '',
+    address: '',
+    orderDate: '',
+    totalAmount: 0,
+    status: ''
 });
 
 const rules = reactive<FormRules<RuleForm>>({
-    transprotCode: [{ required: true, message: '请输入运单编号', trigger: 'blur' }],
-    vehicleId: [{ required: true, message: '请输入车辆ID', trigger: 'blur' }],
-    transportDate: [{ required: true, message: '请选择运输日期', trigger: 'change' }],
-    destination: [{ required: true, message: '请输入目的地', trigger: 'blur' }],
+    orderCode: [{ required: true, message: '请输入订单编号', trigger: 'blur' }],
+    customerId: [{ required: true, message: '请输入客户ID', trigger: 'blur' }],
+    phone: [{ required: true, message: '请输入联系电话', trigger: 'blur' }],
+    address: [{ required: true, message: '请输入地址', trigger: 'blur' }],
+    orderDate: [{ required: true, message: '请选择订单日期', trigger: 'blur' }],
+    totalAmount: [{ required: true, message: '请输入总金额', trigger: 'blur' }],
+    status: [{ required: true, message: '请输入状态', trigger: 'blur' }],
 });
 
 const getInfo = async () => {
     loading.value = true;
     try {
-        const response = await getTransportList(currentPage.value, pageSize.value, searchName.value);
+        const response = await getOrderList({
+            pageNo: currentPage.value,
+            pageSize: pageSize.value
+        });
+        
         const res = response.data;
         if (res.code === 0 || res.code === 200) { 
-             const pageData = res.data; 
-             tableData.value = pageData.records || [];
-             total.value = pageData.total || 0;
+             tableData.value = res.data.records || [];
+             total.value = res.data.total || 0;
         } else {
              ElMessage.error(res.msg || "获取列表失败");
         }
     } catch (error) {
-        console.error("获取运单数据失败:", error);
+        console.error("获取订单数据失败:", error);
         ElMessage.error("获取数据失败");
     } finally {
         loading.value = false;
@@ -192,21 +230,23 @@ const openAddDialog = () => {
     dialogVisible.value = true;
     if (ruleFormRef.value) ruleFormRef.value.resetFields();
     // Default values
+    ruleForm.totalAmount = 0;
 }
 
-const handleEdit = (row: TransportOrder) => {
+const handleEdit = (row: Order) => {
     isEdit.value = true;
     editId.value = row.id;
     dialogVisible.value = true;
     if (ruleFormRef.value) ruleFormRef.value.resetFields();
     
     // Assign values
-    ruleForm.transprotCode = row.transprotCode;
-    ruleForm.vehicleId = row.vehicleId;
-    ruleForm.orderId = row.orderId;
+    ruleForm.orderCode = row.orderCode;
     ruleForm.customerId = row.customerId;
-    ruleForm.transportDate = row.transportDate;
-    ruleForm.destination = row.destination;
+    ruleForm.phone = row.phone;
+    ruleForm.address = row.address;
+    ruleForm.orderDate = row.orderDate;
+    ruleForm.totalAmount = parseFloat(row.totalAmount);
+    ruleForm.status = row.status;
 }
 
 const submitForm = async (formEl: FormInstance | undefined) => {
@@ -219,9 +259,9 @@ const submitForm = async (formEl: FormInstance | undefined) => {
         
         let response;
         if (isEdit.value) {
-            response = await updateTransport({ ...params, id: editId.value });
+            response = await updateOrder({ ...params, id: editId.value });
         } else {
-            response = await addTransport(params);
+            response = await addOrder(params);
         }
 
         const { data } = response;
@@ -233,7 +273,7 @@ const submitForm = async (formEl: FormInstance | undefined) => {
             ElMessage.error(data.msg || '操作失败');
         }
     } catch (error) {
-         console.error(error);
+        console.error(error);
          if (!(error instanceof Error) || !error.message.includes('Validation')) {
              ElMessage.error('请求失败');
          }
@@ -242,14 +282,42 @@ const submitForm = async (formEl: FormInstance | undefined) => {
     }
 }
 
-const handleDelete = (row: TransportOrder) => {
+// 详情
+const currentOrder = ref<Order>({
+    id: '',
+    orderCode: '',
+    customerId: '',
+    phone: '',
+    address: '',
+    orderDate: '',
+    totalAmount: '',
+    status: '',
+    customerName: ''
+});
+
+const handleView = async (row: Order) => {
+    try {
+        const { data } = await getOrderDetail(row.id);
+        if (data.code === 0) {
+            currentOrder.value = data.data;
+            viewVisible.value = true;
+        } else {
+             ElMessage.error('获取详情失败');
+        }
+    } catch (e) {
+        console.error(e);
+        ElMessage.error('请求详情失败');
+    }
+}
+
+const handleDelete = (row: Order) => {
     ElMessageBox.confirm(
-        `确认删除运单 "${row.transprotCode}" 吗？`,
+        `确认删除订单 "${row.orderCode}" 吗？`,
         '删除确认',
         { confirmButtonText: '确认', cancelButtonText: '取消', type: 'warning' }
     ).then(async () => {
         try {
-            const { data } = await delTransport(row.id);
+            const { data } = await delOrder(row.id);
             if (data.code === 0 || data.code === 200) {
                 ElMessage.success('删除成功');
                 getInfo();

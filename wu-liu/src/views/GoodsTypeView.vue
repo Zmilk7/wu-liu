@@ -8,13 +8,13 @@
                     <el-input 
                         v-model="queryParams.typeName" 
                         placeholder="搜索类型名称..." 
-                        @keyup.enter="getInfo"
+                        @keyup.enter="getInfo()"
                         :prefix-icon="Search" 
                         clearable
-                        @clear="getInfo"
+                        @clear="getInfo()"
                     >
                         <template #append>
-                            <el-button :icon="Search" @click="getInfo" />
+                            <el-button :icon="Search" @click="getInfo()" />
                         </template>
                     </el-input>
                 </div>

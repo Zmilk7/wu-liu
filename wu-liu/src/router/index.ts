@@ -54,6 +54,14 @@ const router = createRouter({
             title:'订单管理'
           }
         },
+        {
+          path: 'analysis',
+          name: 'analysis',
+          component: () => import('@/views/AnalysisView.vue'),
+          meta:{
+            title:'数据分析'
+          }
+        }
       ]
     },  
   ],

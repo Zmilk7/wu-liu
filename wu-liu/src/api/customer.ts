@@ -40,3 +40,8 @@ export function customerDetail(id: number | string) {
         params: { id }
     });
 }
+
+// 更新顾客数据
+export function updateCustomer(data: Customer) {
+    return instance.post("/customer/update", data);
+}
